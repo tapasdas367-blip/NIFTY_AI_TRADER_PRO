@@ -11,9 +11,13 @@ class LiveFeed:
             on_tick=self.handle_tick
         )
 
-    def handle_tick(self, tick):
+    def handle_tick(self, price, volume=0, timestamp=None):
 
-        self.on_tick(tick)
+        self.on_tick(
+            price,
+            volume,
+            timestamp
+        )
 
     def start(self):
 
