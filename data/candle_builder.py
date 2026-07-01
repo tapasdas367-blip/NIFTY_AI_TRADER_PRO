@@ -1,20 +1,33 @@
 from datetime import datetime
+from collections import deque
 
 
 class CandleBuilder:
 
-    def __init__(self):
+    def __init__(self, timeframe_minutes=15, max_candles=1000):
 
+        self.timeframe = timeframe_minutes
         self.current_candle = None
+        self.completed_candles = deque(maxlen=max_candles)
 
-    def update(self, price, volume=0):
+    def _bucket_time(self, dt):
 
-        now = datetime.now()
+        minute = (dt.minute // self.timeframe) * self.timeframe
 
-        # Round time to current minute
-        candle_time = now.replace(second=0, microsecond=0)
+        return dt.replace(
+            minute=minute,
+            second=0,
+            microsecond=0
+        )
 
-        # Create first candle
+    def update(self, price, volume=0, tick_time=None):
+
+        if tick_time is None:
+            tick_time = datetime.now()
+
+        candle_time = self._bucket_time(tick_time)
+
+        # First candle
         if self.current_candle is None:
 
             self.current_candle = {
@@ -28,10 +41,12 @@ class CandleBuilder:
 
             return None
 
-        # New minute → close previous candle
+        # Candle finished
         if candle_time != self.current_candle["time"]:
 
-            completed = self.current_candle
+            finished = self.current_candle
+
+            self.completed_candles.append(finished)
 
             self.current_candle = {
                 "time": candle_time,
@@ -42,9 +57,10 @@ class CandleBuilder:
                 "volume": volume
             }
 
-            return completed
+            return finished
 
         # Update current candle
+
         self.current_candle["high"] = max(
             self.current_candle["high"],
             price
@@ -56,6 +72,7 @@ class CandleBuilder:
         )
 
         self.current_candle["close"] = price
+
         self.current_candle["volume"] += volume
 
         return None
@@ -63,3 +80,12 @@ class CandleBuilder:
     def get_current_candle(self):
 
         return self.current_candle
+
+    def get_completed_candles(self):
+
+        return list(self.completed_candles)
+
+    def clear(self):
+
+        self.current_candle = None
+        self.completed_candles.clear()

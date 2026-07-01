@@ -1,13 +1,8 @@
 import os
-import json
 import time
-import threading
-import websocket
-
 from dotenv import load_dotenv
-import upstox_client
 
-from broker.proto.market_data_pb2 import FeedResponse
+import upstox_client
 
 load_dotenv()
 
@@ -18,147 +13,137 @@ class UpstoxWebSocketV3:
 
         self.on_tick = on_tick
 
-        self.ws = None
+        self.streamer = None
 
         self.connected = False
 
         self.running = False
 
         configuration = upstox_client.Configuration()
+        configuration.access_token = os.getenv("UPSTOX_ACCESS_TOKEN")
 
-        configuration.access_token = os.getenv(
-            "UPSTOX_ACCESS_TOKEN"
-        )
+        self.api_client = upstox_client.ApiClient(configuration)
 
-        api_client = upstox_client.ApiClient(
-            configuration
-        )
+    # ======================================================
+    # EVENT HANDLERS
+    # ======================================================
 
-        self.api = upstox_client.WebsocketApi(
-            api_client
-        )
+    def on_open(self):
 
-    def connect(self):
-
-        print("=" * 50)
-        print("Authorizing Upstox Market Feed...")
-        print("=" * 50)
-
-        try:
-
-            response = (
-                self.api.get_market_data_feed_authorize_v3()
-            )
-
-            url = (
-                response.data.authorized_redirect_uri
-            )
-
-            print("Authorization Successful")
-
-            self.running = True
-
-            self.ws = websocket.WebSocketApp(
-
-                url,
-
-                on_open=self.on_open,
-
-                on_message=self.on_message,
-
-                on_error=self.on_error,
-
-                on_close=self.on_close,
-
-            )
-
-            threading.Thread(
-
-                target=self.ws.run_forever,
-
-                daemon=True
-
-            ).start()
-
-        except Exception as e:
-
-            print()
-
-            print("Connection Failed")
-
-            print(e)
-    def on_open(self, ws):
-
-        print()
-        print("=" * 50)
-        print("WebSocket Connected")
+        print("\n" + "=" * 50)
+        print("CONNECTED TO UPSTOX")
         print("=" * 50)
 
         self.connected = True
 
-        subscribe = {
+    def on_close(self):
 
-            "guid": "NIFTY_AI_TRADER",
+        print("\n" + "=" * 50)
+        print("CONNECTION CLOSED")
+        print("=" * 50)
 
-            "method": "sub",
+        self.connected = False
 
-            "data": {
+    def on_error(self, error):
 
-                "mode": "ltpc",
+        print("\n" + "=" * 50)
+        print("STREAM ERROR")
+        print("=" * 50)
+        print(error)
 
-                "instrumentKeys": [
-
-                    "NSE_INDEX|Nifty 50"
-
-                ]
-
-            }
-
-        }
+    def on_message(self, message):
 
         try:
 
-            ws.send(json.dumps(subscribe))
-
-            print()
-            print("Subscribed Successfully")
+            self.handle_tick(message)
 
         except Exception as e:
 
-            print()
-            print("Subscription Failed")
-            print(e)
+            print("Message Error:", e)
+    # ======================================================
+    # CONNECT
+    # ======================================================
 
-    def on_message(self, ws, message):
+    def connect(self):
+
+        print("\n" + "=" * 50)
+        print("STARTING MARKET DATA STREAMER V3")
+        print("=" * 50)
 
         try:
 
-            feed = FeedResponse()
+                self.streamer = upstox_client.MarketDataStreamerV3(
+                    self.api_client,
+                    ["NSE_INDEX|Nifty 50"],
+                    "full"
+                )
 
-            feed.ParseFromString(message)
+            self.streamer.on("open", self.on_open)
 
-            if not feed.feeds:
+            self.streamer.on("close", self.on_close)
 
+            self.streamer.on("error", self.on_error)
+
+            self.streamer.on("message", self.on_message)
+
+            self.running = True
+
+            self.streamer.connect()
+
+            print("\nWaiting for live ticks...")
+
+        except Exception as e:
+
+            print("\nFAILED TO START STREAM")
+
+            print(e)
+    # ======================================================
+    # STOP
+    # ======================================================
+
+    def stop(self):
+
+        self.running = False
+        self.connected = False
+
+        try:
+            if self.streamer is not None:
+                self.streamer.disconnect()
+        except Exception as e:
+            print("Disconnect Error:", e)
+
+        print("\n" + "=" * 50)
+        print("MARKET STREAM STOPPED")
+        print("=" * 50)
+
+        # ======================================================
+    # PARSE TICK
+    # ======================================================
+
+    def handle_tick(self, message):
+
+        print("\nRAW MESSAGE")
+        print(message)
+
+        try:
+
+            if not isinstance(message, dict):
                 return
 
-            for instrument_key in feed.feeds:
+            feeds = message.get("feeds", {})
 
-                feed_data = feed.feeds[instrument_key]
+            for instrument_key, feed in feeds.items():
 
-                if not feed_data.HasField("ltpc"):
+                ltpc = feed.get("ltpc")
 
+                if not ltpc:
                     continue
 
-                ltpc = feed_data.ltpc
+                price = float(ltpc.get("ltp", 0))
+                volume = int(ltpc.get("ltq", 0))
+                timestamp = int(ltpc.get("ltt", 0))
 
-                price = float(ltpc.ltp)
-
-                volume = int(ltpc.ltq)
-
-                timestamp = int(ltpc.ltt)
-
-                print()
-                print("=" * 50)
+                print("\n" + "=" * 50)
                 print("LIVE TICK")
                 print("=" * 50)
                 print("Instrument :", instrument_key)
@@ -173,62 +158,4 @@ class UpstoxWebSocketV3:
                 )
 
         except Exception as e:
-
-            print()
-            print("Message Parse Error")
-            print(e)
-    def on_error(self, ws, error):
-
-        print()
-        print("=" * 50)
-        print("WEBSOCKET ERROR")
-        print("=" * 50)
-        print(error)
-
-    def on_close(self, ws, close_status_code, close_msg):
-
-        self.connected = False
-
-        print()
-        print("=" * 50)
-        print("WEBSOCKET CLOSED")
-        print("=" * 50)
-        print("Status :", close_status_code)
-        print("Reason :", close_msg)
-
-        if self.running:
-
-            print()
-            print("Reconnecting in 5 seconds...")
-
-            time.sleep(5)
-
-            try:
-
-                self.connect()
-
-            except Exception as e:
-
-                print("Reconnect Failed")
-                print(e)
-
-    def stop(self):
-
-        self.running = False
-
-        self.connected = False
-
-        try:
-
-            if self.ws is not None:
-
-                self.ws.close()
-
-        except Exception:
-
-            pass
-
-        print()
-        print("=" * 50)
-        print("WebSocket Stopped")
-        print("=" * 50)
+            print("Tick Parse Error:", e)

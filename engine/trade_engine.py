@@ -25,7 +25,7 @@ class TradeEngine:
 
         trade = self.risk.calculate(
             signal=signal["signal"],
-            price=candle_data["Close"]
+            price=candle_data["CLOSE"]
         )
 
         print("\nTrade Setup")

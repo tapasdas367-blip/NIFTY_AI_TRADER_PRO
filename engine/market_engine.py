@@ -1,5 +1,8 @@
+from config import TIMEFRAME
+
 from data.tick_buffer import TickBuffer
 from data.candle_builder import CandleBuilder
+
 from engine.logger import get_logger
 
 
@@ -11,9 +14,16 @@ class MarketEngine:
 
         self.tick_buffer = TickBuffer()
 
-        self.candle_builder = CandleBuilder()
+        # Timeframe comes from config.py
+        self.candle_builder = CandleBuilder(
+            timeframe_minutes=TIMEFRAME
+        )
 
-        self.logger.info("Market Engine Started")
+        self.completed_candles = []
+
+        self.logger.info(
+            f"Market Engine Started ({TIMEFRAME} Minute Candles)"
+        )
 
     def on_tick(self, tick):
 
@@ -23,30 +33,35 @@ class MarketEngine:
         price = tick["price"]
         volume = tick.get("volume", 0)
 
-        # Store Tick
         self.tick_buffer.add_tick(tick)
 
-        # Update Candle
         completed = self.candle_builder.update(
-            price,
-            volume
+            price=price,
+            volume=volume
         )
 
-        # Show Current Candle
-        print("\nCurrent Candle")
-        print(self.candle_builder.get_current_candle())
+        current = self.candle_builder.get_current_candle()
 
-        # Completed Candle
+        print("\n==============================")
+        print("CURRENT CANDLE")
+        print("==============================")
+        print(current)
+
         if completed:
+
+            self.completed_candles.append(completed)
 
             self.logger.info(
                 f"Candle Closed : {completed}"
             )
 
-            print("\nCompleted Candle")
+            print("\n===================================")
+            print("NEW CANDLE CLOSED")
+            print("===================================")
             print(completed)
 
-            # IMPORTANT: Return completed candle
+            print(f"\nStored Candles : {len(self.completed_candles)}")
+
             return completed
 
         return None
@@ -58,3 +73,26 @@ class MarketEngine:
     def current_candle(self):
 
         return self.candle_builder.get_current_candle()
+
+    def candle_history(self):
+
+        return self.completed_candles
+
+    def last_candle(self):
+
+        if not self.completed_candles:
+            return None
+
+        return self.completed_candles[-1]
+
+    def candle_count(self):
+
+        return len(self.completed_candles)
+
+    def reset(self):
+
+        self.completed_candles.clear()
+
+        self.candle_builder.clear()
+
+        self.logger.info("Market Engine Reset")

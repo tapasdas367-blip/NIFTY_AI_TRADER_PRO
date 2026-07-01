@@ -21,3 +21,6 @@ Desktop.ini
 
 # macOS
 .DS_Store
+
+logs/
+*.log
