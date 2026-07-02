@@ -7,21 +7,32 @@ class IndicatorEngine:
 
         self.candles = pd.DataFrame()
 
+    # =======================================
+    # ADD NEW CANDLE
+    # =======================================
+
     def add_candle(self, candle):
 
         row = {
+
             "time": candle["time"],
+
             "open": candle["open"],
+
             "high": candle["high"],
+
             "low": candle["low"],
-            "close": candle["close"],
-            "volume": candle["volume"]
+
+            "close": candle["close"]
+
         }
 
         self.candles = pd.concat(
             [self.candles, pd.DataFrame([row])],
             ignore_index=True
         )
+
+    # =======================================
 
     def candle_count(self):
 
@@ -31,6 +42,8 @@ class IndicatorEngine:
 
         return self.candles.copy()
 
+    # =======================================
+
     def calculate(self):
 
         df = self.candles.copy()
@@ -38,28 +51,17 @@ class IndicatorEngine:
         if len(df) < 50:
             return None
 
-        # ============================
         # EMA
-        # ============================
 
-        df["EMA6"] = df["close"].ewm(
-            span=6,
-            adjust=False
-        ).mean()
+        df["EMA6"] = df["close"].ewm(span=6, adjust=False).mean()
 
-        df["EMA20"] = df["close"].ewm(
-            span=20,
-            adjust=False
-        ).mean()
+        df["EMA20"] = df["close"].ewm(span=20, adjust=False).mean()
 
-        df["EMA50"] = df["close"].ewm(
-            span=50,
-            adjust=False
-        ).mean()
+        df["EMA50"] = df["close"].ewm(span=50, adjust=False).mean()
 
-        # ============================
-        # Heiken Ashi
-        # ============================
+        # ===================================
+        # HEIKEN ASHI
+        # ===================================
 
         ha = pd.DataFrame(index=df.index)
 
@@ -92,70 +94,45 @@ class IndicatorEngine:
 
         ha["Open"] = ha_open
 
-        ha["High"] = pd.concat(
-            [
-                df["high"],
-                ha["Open"],
-                ha["Close"]
-            ],
-            axis=1
-        ).max(axis=1)
-
-        ha["Low"] = pd.concat(
-            [
-                df["low"],
-                ha["Open"],
-                ha["Close"]
-            ],
-            axis=1
-        ).min(axis=1)
-
         ha["Green"] = ha["Close"] > ha["Open"]
 
-        # ============================
-        # Trend
-        # ============================
-
         latest = df.iloc[-1]
+
         latest_ha = ha.iloc[-1]
 
-        if latest["EMA6"] > latest["EMA20"]:
+        trend = "SIDEWAYS"
 
+        if latest["EMA6"] > latest["EMA20"]:
             trend = "UP"
 
         elif latest["EMA6"] < latest["EMA20"]:
-
             trend = "DOWN"
 
-        else:
-
-            trend = "SIDEWAYS"
-
-        # ============================
-        # Signal
-        # ============================
-
-        signal = "NONE"
+        signal = "WAIT"
 
         if (
+
             latest["EMA6"] > latest["EMA20"]
+
             and latest["EMA20"] > latest["EMA50"]
+
             and latest_ha["Green"]
+
         ):
 
             signal = "BUY"
 
         elif (
+
             latest["EMA6"] < latest["EMA20"]
+
             and latest["EMA20"] < latest["EMA50"]
+
             and not latest_ha["Green"]
+
         ):
 
             signal = "SELL"
-
-        # ============================
-        # Return
-        # ============================
 
         return {
 

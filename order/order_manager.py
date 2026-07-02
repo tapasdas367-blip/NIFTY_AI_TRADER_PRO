@@ -1,52 +1,77 @@
 import os
-
-import upstox_client
-
 from dotenv import load_dotenv
 
 load_dotenv()
+
+try:
+    import upstox_client
+    SDK_AVAILABLE = True
+except Exception:
+    SDK_AVAILABLE = False
 
 
 class OrderManager:
 
     def __init__(self):
 
-        self.api_key = os.getenv("UPSTOX_API_KEY")
-        self.api_secret = os.getenv("UPSTOX_API_SECRET")
+        self.paper_mode = True
+
         self.access_token = os.getenv("UPSTOX_ACCESS_TOKEN")
 
-        if not self.access_token:
-            raise Exception("UPSTOX_ACCESS_TOKEN not found in .env")
+        if SDK_AVAILABLE and self.access_token:
 
-        configuration = upstox_client.Configuration()
-        configuration.access_token = self.access_token
+            try:
 
-        self.client = upstox_client.OrderApi(
-            upstox_client.ApiClient(configuration)
-        )
+                configuration = upstox_client.Configuration()
+                configuration.access_token = self.access_token
 
-        print("\nUpstox Connected Successfully")
+                self.client = upstox_client.OrderApi(
+                    upstox_client.ApiClient(configuration)
+                )
+
+                print("\nUpstox Order API Ready")
+
+            except Exception as e:
+
+                print("\nOrder API Initialization Failed")
+                print(e)
+
+                self.client = None
+
+        else:
+
+            self.client = None
+
+            print("\nRunning in Paper Trading Mode")
+
+    # ===========================================
+    # PAPER BUY
+    # ===========================================
 
     def paper_buy(self, instrument, price, qty):
 
-        print("\n" + "=" * 40)
-        print("PAPER BUY ORDER")
-        print("=" * 40)
-        print("Instrument :", instrument)
-        print("Price      :", price)
-        print("Quantity   :", qty)
-        print("=" * 40)
+        print("\n" + "=" * 60)
+        print("PAPER BUY")
+        print("=" * 60)
+
+        print(f"Instrument : {instrument}")
+        print(f"Entry      : {price}")
+        print(f"Quantity   : {qty}")
 
         return True
 
+    # ===========================================
+    # PAPER SELL
+    # ===========================================
+
     def paper_sell(self, instrument, price, qty):
 
-        print("\n" + "=" * 40)
-        print("PAPER SELL ORDER")
-        print("=" * 40)
-        print("Instrument :", instrument)
-        print("Price      :", price)
-        print("Quantity   :", qty)
-        print("=" * 40)
+        print("\n" + "=" * 60)
+        print("PAPER SELL")
+        print("=" * 60)
+
+        print(f"Instrument : {instrument}")
+        print(f"Entry      : {price}")
+        print(f"Quantity   : {qty}")
 
         return True

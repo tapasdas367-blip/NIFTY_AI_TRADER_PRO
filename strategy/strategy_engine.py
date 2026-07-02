@@ -2,8 +2,11 @@ class StrategyEngine:
 
     def __init__(self):
 
-        self.position = None
         self.last_signal = "WAIT"
+
+    # ===================================================
+    # GENERATE SIGNAL
+    # ===================================================
 
     def generate_signal(self, indicator):
 
@@ -11,71 +14,103 @@ class StrategyEngine:
         ema20 = indicator["EMA20"]
         ema50 = indicator["EMA50"]
 
-        close = indicator["CLOSE"]
+        trend = indicator["TREND"]
 
         green = indicator["HA_GREEN"]
 
-        trend = indicator["TREND"]
+        close = indicator["CLOSE"]
 
         signal = "WAIT"
 
         confidence = 0
 
-        reason = []
+        reasons = []
 
-        # ==========================
-        # BUY
-        # ==========================
+        score = 0
 
-        if (
-            ema6 > ema20 > ema50
-            and green
-            and trend == "UP"
-        ):
+        # ==============================
+        # EMA Alignment
+        # ==============================
 
-            confidence = 100
+        if ema6 > ema20 > ema50:
 
-            signal = "BUY"
+            score += 40
 
-            reason = [
-                "EMA Bullish",
-                "Heiken Ashi Green",
-                "Trend UP"
-            ]
+            reasons.append("EMA Bullish")
 
-        # ==========================
-        # SELL
-        # ==========================
+        elif ema6 < ema20 < ema50:
 
-        elif (
-            ema6 < ema20 < ema50
-            and (not green)
-            and trend == "DOWN"
-        ):
+            score -= 40
 
-            confidence = 100
+            reasons.append("EMA Bearish")
 
-            signal = "SELL"
+        # ==============================
+        # Heiken Ashi
+        # ==============================
 
-            reason = [
-                "EMA Bearish",
-                "Heiken Ashi Red",
-                "Trend DOWN"
-            ]
+        if green:
+
+            score += 20
+
+            reasons.append("HA Green")
 
         else:
 
-            reason.append("No valid setup")
+            score -= 20
 
-        # ==========================
-        # Duplicate Prevention
-        # ==========================
+            reasons.append("HA Red")
+
+        # ==============================
+        # Trend
+        # ==============================
+
+        if trend == "UP":
+
+            score += 40
+
+            reasons.append("Trend UP")
+
+        elif trend == "DOWN":
+
+            score -= 40
+
+            reasons.append("Trend DOWN")
+
+        # ==============================
+        # BUY
+        # ==============================
+
+        if score >= 80:
+
+            signal = "BUY"
+
+            confidence = score
+
+        # ==============================
+        # SELL
+        # ==============================
+
+        elif score <= -80:
+
+            signal = "SELL"
+
+            confidence = abs(score)
+
+        else:
+
+            signal = "WAIT"
+
+            confidence = abs(score)
+
+        # ==============================
+        # Prevent Duplicate Trades
+        # ==============================
 
         if signal == self.last_signal:
 
             signal = "WAIT"
 
-            reason.append("Duplicate Signal Blocked")
+            reasons.append("Duplicate Blocked")
 
         if signal in ("BUY", "SELL"):
 
@@ -87,10 +122,12 @@ class StrategyEngine:
 
             "confidence": confidence,
 
-            "reason": reason,
-
             "trend": trend,
 
-            "price": close
+            "price": close,
+
+            "reason": reasons,
+
+            "score": score
 
         }

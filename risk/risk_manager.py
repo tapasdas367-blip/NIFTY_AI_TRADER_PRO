@@ -2,15 +2,22 @@ class RiskManager:
 
     def __init__(self):
 
+        # NIFTY Defaults
+        self.stoploss_points = 20
+
         self.risk_reward = 2
 
-        self.stoploss_points = 20
+        self.trailing_sl = True
+
+    # =====================================================
+    # CALCULATE TRADE
+    # =====================================================
 
     def calculate(self, signal, price):
 
         if signal == "BUY":
 
-            entry = price
+            entry = float(price)
 
             stoploss = entry - self.stoploss_points
 
@@ -20,7 +27,7 @@ class RiskManager:
 
         elif signal == "SELL":
 
-            entry = price
+            entry = float(price)
 
             stoploss = entry + self.stoploss_points
 
@@ -32,16 +39,26 @@ class RiskManager:
 
             return None
 
+        risk = abs(entry - stoploss)
+
+        reward = abs(target - entry)
+
         return {
 
             "Signal": signal,
 
-            "Entry": round(entry,2),
+            "Entry": round(entry, 2),
 
-            "StopLoss": round(stoploss,2),
+            "StopLoss": round(stoploss, 2),
 
-            "Target": round(target,2),
+            "Target": round(target, 2),
 
-            "RiskReward": f"1:{self.risk_reward}"
+            "Risk": round(risk, 2),
+
+            "Reward": round(reward, 2),
+
+            "RiskReward": f"1:{self.risk_reward}",
+
+            "TrailingSL": self.trailing_sl
 
         }

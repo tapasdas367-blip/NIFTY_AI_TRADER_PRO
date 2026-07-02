@@ -1,0 +1,171 @@
+Folder PATH listing
+Volume serial number is 6483-CD01
+C:.
+³   .env
+³   .gitignore
+³   capture_ws.py
+³   config.py
+³   find_nifty_key.py
+³   main.py
+³   main_live.py
+³   old_websocket_v3.py
+³   project_tree.txt
+³   README.md
+³   requirements.txt
+³   ws_test.py
+³   
+ÃÄÄÄalerts
+ÃÄÄÄassets
+ÃÄÄÄbacktest
+ÃÄÄÄbroker
+³   ³   auth.py
+³   ³   live_feed.py
+³   ³   upstox_client.py
+³   ³   websocket.py
+³   ³   websocket_auth.py
+³   ³   websocket_v3.py
+³   ³   __init__.py
+³   ³   
+³   ÃÄÄÄproto
+³   ³   ³   market_data.proto
+³   ³   ³   market_data_pb2.py
+³   ³   ³   
+³   ³   ÀÄÄÄ__pycache__
+³   ³           market_data_pb2.cpython-311.pyc
+³   ³           
+³   ÀÄÄÄ__pycache__
+³           live_feed.cpython-311.pyc
+³           websocket_v3.cpython-311.pyc
+³           __init__.cpython-311.pyc
+³           
+ÃÄÄÄconfig
+³   ³   settings.py
+³   ³   __init__.py
+³   ³   
+³   ÀÄÄÄ__pycache__
+³           settings.cpython-311.pyc
+³           
+ÃÄÄÄdata
+³   ³   candle_builder.py
+³   ³   market_buffer.py
+³   ³   tick_buffer.py
+³   ³   __init__.py
+³   ³   
+³   ÀÄÄÄ__pycache__
+³           candle_builder.cpython-311.pyc
+³           market_buffer.cpython-311.pyc
+³           tick_buffer.cpython-311.pyc
+³           __init__.cpython-311.pyc
+³           
+ÃÄÄÄdatabase
+³       database.py
+³       
+ÃÄÄÄengine
+³   ³   live_feed.py
+³   ³   logger.py
+³   ³   market_engine.py
+³   ³   trade_engine.py
+³   ³   __init__.py
+³   ³   
+³   ÀÄÄÄ__pycache__
+³           live_feed.cpython-311.pyc
+³           logger.cpython-311.pyc
+³           market_engine.cpython-311.pyc
+³           trade_engine.cpython-311.pyc
+³           __init__.cpython-311.pyc
+³           
+ÃÄÄÄgui
+³   ³   chart.py
+³   ³   dashboard.py
+³   ³   login.py
+³   ³   option_chain.py
+³   ³   statusbar.py
+³   ³   theme.py
+³   ³   __init__.py
+³   ³   
+³   ÀÄÄÄ__pycache__
+³           dashboard.cpython-311.pyc
+³           theme.cpython-311.pyc
+³           
+ÃÄÄÄindicator
+³   ³   indicator_engine.py
+³   ³   __init__.py
+³   ³   
+³   ÀÄÄÄ__pycache__
+³           indicator_engine.cpython-311.pyc
+³           __init__.cpython-311.pyc
+³           
+ÃÄÄÄindicators
+³       ema.py
+³       heiken_ashi.py
+³       macd.py
+³       rsi.py
+³       supertrend.py
+³       vwap.py
+³       __init__.py
+³       
+ÃÄÄÄlogs
+³       nifty_ai_trader.log
+³       
+ÃÄÄÄorder
+³   ³   order_manager.py
+³   ³   __init__.py
+³   ³   
+³   ÀÄÄÄ__pycache__
+³           order_manager.cpython-311.pyc
+³           __init__.cpython-311.pyc
+³           
+ÃÄÄÄreports
+ÃÄÄÄrisk
+³   ³   risk_manager.py
+³   ³   __init__.py
+³   ³   
+³   ÀÄÄÄ__pycache__
+³           risk_manager.cpython-311.pyc
+³           __init__.cpython-311.pyc
+³           
+ÃÄÄÄstrategy
+³   ³   signal_engine.py
+³   ³   strategy_engine.py
+³   ³   __init__.py
+³   ³   
+³   ÀÄÄÄ__pycache__
+³           strategy_engine.cpython-311.pyc
+³           __init__.cpython-311.pyc
+³           
+ÃÄÄÄtests
+³       test_broker.py
+³       test_buffer.py
+³       test_candle.py
+³       test_candle_builder.py
+³       test_ema.py
+³       test_env.py
+³       test_heiken.py
+³       test_history.py
+³       test_indicator.py
+³       test_intraday.py
+³       test_live_feed.py
+³       test_live_feed_queue.py
+³       test_live_market.py
+³       test_logger.py
+³       test_main_live.py
+³       test_market.py
+³       test_market_engine.py
+³       test_market_pipeline.py
+³       test_order.py
+³       test_risk.py
+³       test_rsi.py
+³       test_signal.py
+³       test_strategy.py
+³       test_tick_buffer.py
+³       test_token.py
+³       test_trade_engine.py
+³       test_websocket.py
+³       test_websocket_auth.py
+³       
+ÃÄÄÄutils
+³       helpers.py
+³       
+ÀÄÄÄ__pycache__
+        main_live.cpython-311.pyc
+        

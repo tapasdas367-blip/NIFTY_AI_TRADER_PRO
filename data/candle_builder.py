@@ -1,74 +1,133 @@
 from datetime import datetime
-from collections import deque
 
 
 class CandleBuilder:
 
-    def __init__(self, timeframe_minutes=15, max_candles=1000):
+    def __init__(self, timeframe_minutes=1):
 
         self.timeframe = timeframe_minutes
+
         self.current_candle = None
-        self.completed_candles = deque(maxlen=max_candles)
 
-    def _bucket_time(self, dt):
+        self.current_bucket = None
 
-        minute = (dt.minute // self.timeframe) * self.timeframe
+    # ======================================================
+    # Convert Tick Timestamp -> Candle Bucket
+    # ======================================================
 
-        return dt.replace(
+    def _get_bucket(self, timestamp_ms):
+
+        dt = datetime.fromtimestamp(timestamp_ms / 1000)
+
+        minute = (
+            dt.minute // self.timeframe
+        ) * self.timeframe
+
+        bucket = dt.replace(
             minute=minute,
             second=0,
             microsecond=0
         )
 
-    def update(self, price, volume=0, tick_time=None):
+        return bucket
 
-        if tick_time is None:
-            tick_time = datetime.now()
+    # ======================================================
+    # Update From Live Tick
+    # ======================================================
 
-        candle_time = self._bucket_time(tick_time)
+    def update(self, tick):
 
-        # First candle
-        if self.current_candle is None:
+        if tick is None:
+            return None
+
+        price = float(tick["price"])
+
+        volume = float(
+            tick.get("volume", 0)
+        )
+
+        timestamp = int(
+            tick["timestamp"]
+        )
+
+        bucket = self._get_bucket(timestamp)
+
+        # ----------------------------------------
+        # First Candle
+        # ----------------------------------------
+
+        if self.current_bucket is None:
+
+            self.current_bucket = bucket
 
             self.current_candle = {
-                "time": candle_time,
+
+                "time": int(
+                    bucket.timestamp() * 1000
+                ),
+
                 "open": price,
+
                 "high": price,
+
                 "low": price,
+
                 "close": price,
+
                 "volume": volume
+
             }
 
             return None
 
-        # Candle finished
-        if candle_time != self.current_candle["time"]:
+        # ----------------------------------------
+        # New Candle
+        # ----------------------------------------
 
-            finished = self.current_candle
+        if bucket != self.current_bucket:
 
-            self.completed_candles.append(finished)
+            finished = self.current_candle.copy()
+
+            self.current_bucket = bucket
 
             self.current_candle = {
-                "time": candle_time,
+
+                "time": int(
+                    bucket.timestamp() * 1000
+                ),
+
                 "open": price,
+
                 "high": price,
+
                 "low": price,
+
                 "close": price,
+
                 "volume": volume
+
             }
 
             return finished
 
-        # Update current candle
+        # ----------------------------------------
+        # Same Candle
+        # ----------------------------------------
 
         self.current_candle["high"] = max(
+
             self.current_candle["high"],
+
             price
+
         )
 
         self.current_candle["low"] = min(
+
             self.current_candle["low"],
+
             price
+
         )
 
         self.current_candle["close"] = price
@@ -77,15 +136,19 @@ class CandleBuilder:
 
         return None
 
+    # ======================================================
+
     def get_current_candle(self):
 
-        return self.current_candle
+        if self.current_candle is None:
+            return None
 
-    def get_completed_candles(self):
+        return self.current_candle.copy()
 
-        return list(self.completed_candles)
+    # ======================================================
 
     def clear(self):
 
+        self.current_bucket = None
+
         self.current_candle = None
-        self.completed_candles.clear()

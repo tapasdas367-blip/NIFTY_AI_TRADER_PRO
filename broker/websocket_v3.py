@@ -1,7 +1,5 @@
 import os
-import time
 from dotenv import load_dotenv
-
 import upstox_client
 
 load_dotenv()
@@ -13,10 +11,7 @@ class UpstoxWebSocketV3:
 
         self.on_tick = on_tick
 
-        self.streamer = None
-
         self.connected = False
-
         self.running = False
 
         configuration = upstox_client.Configuration()
@@ -24,79 +19,151 @@ class UpstoxWebSocketV3:
 
         self.api_client = upstox_client.ApiClient(configuration)
 
-    # ======================================================
-    # EVENT HANDLERS
-    # ======================================================
+        self.streamer = None
 
-    def on_open(self):
-
-        print("\n" + "=" * 50)
-        print("CONNECTED TO UPSTOX")
-        print("=" * 50)
-
-        self.connected = True
-
-    def on_close(self):
-
-        print("\n" + "=" * 50)
-        print("CONNECTION CLOSED")
-        print("=" * 50)
-
-        self.connected = False
-
-    def on_error(self, error):
-
-        print("\n" + "=" * 50)
-        print("STREAM ERROR")
-        print("=" * 50)
-        print(error)
-
-    def on_message(self, message):
-
-        try:
-
-            self.handle_tick(message)
-
-        except Exception as e:
-
-            print("Message Error:", e)
     # ======================================================
     # CONNECT
     # ======================================================
 
     def connect(self):
 
-        print("\n" + "=" * 50)
-        print("STARTING MARKET DATA STREAMER V3")
-        print("=" * 50)
+        print("\n" + "=" * 60)
+        print("STARTING UPSTOX MARKET DATA STREAM")
+        print("=" * 60)
 
         try:
 
-                self.streamer = upstox_client.MarketDataStreamerV3(
-                    self.api_client,
-                    ["NSE_INDEX|Nifty 50"],
-                    "full"
-                )
+            self.streamer = upstox_client.MarketDataStreamerV3(
+
+                self.api_client,
+
+                ["NSE_INDEX|Nifty 50"],
+
+                "full"
+
+            )
 
             self.streamer.on("open", self.on_open)
-
             self.streamer.on("close", self.on_close)
-
             self.streamer.on("error", self.on_error)
-
             self.streamer.on("message", self.on_message)
 
             self.running = True
 
             self.streamer.connect()
 
-            print("\nWaiting for live ticks...")
+        except Exception as e:
+
+            print("\nSTREAM START FAILED")
+            print(e)
+
+    # ======================================================
+    # EVENTS
+    # ======================================================
+
+    def on_open(self):
+
+        self.connected = True
+
+        print("\n" + "=" * 60)
+        print("CONNECTED TO UPSTOX")
+        print("=" * 60)
+
+    def on_close(self):
+
+        self.connected = False
+
+        print("\n" + "=" * 60)
+        print("CONNECTION CLOSED")
+        print("=" * 60)
+
+    def on_error(self, error):
+
+        print("\n" + "=" * 60)
+        print("WEBSOCKET ERROR")
+        print("=" * 60)
+
+        print(error)
+
+    def on_message(self, message):
+
+        try:
+
+            self.handle_message(message)
 
         except Exception as e:
 
-            print("\nFAILED TO START STREAM")
-
+            print("\nMESSAGE ERROR")
             print(e)
+
+    # ======================================================
+    # HANDLE MESSAGE
+    # ======================================================
+
+    def handle_message(self, message):
+
+        if not isinstance(message, dict):
+            return
+
+        if "feeds" not in message:
+            return
+
+        feeds = message.get("feeds", {})
+
+        for instrument, feed in feeds.items():
+
+            try:
+
+                full_feed = feed.get("fullFeed", {})
+
+                index_feed = full_feed.get("indexFF", {})
+
+                ltpc = index_feed.get("ltpc", {})
+
+                market_ohlc = index_feed.get("marketOHLC", {})
+
+                candles = market_ohlc.get("ohlc", [])
+
+                latest_i1 = None
+
+                for candle in candles:
+
+                    if candle.get("interval") == "I1":
+
+                        latest_i1 = candle
+
+                        break
+
+                feed_data = {
+
+                    "instrument": instrument,
+
+                    "price": float(ltpc.get("ltp", 0)),
+
+                    "volume": 0,
+
+                    "timestamp": int(ltpc.get("ltt", 0)),
+
+                    "previous_close": float(ltpc.get("cp", 0)),
+
+                    "ohlc": latest_i1,
+
+                    "raw": message
+
+                }
+
+                print("\n" + "=" * 60)
+                print("LIVE DATA")
+                print("=" * 60)
+                print(feed_data)
+
+                self.on_tick(feed_data)
+
+            except Exception as e:
+
+                print("\nHANDLE MESSAGE ERROR")
+                print(e)
+
     # ======================================================
     # STOP
     # ======================================================
@@ -104,58 +171,27 @@ class UpstoxWebSocketV3:
     def stop(self):
 
         self.running = False
+
         self.connected = False
 
         try:
-            if self.streamer is not None:
+
+            if self.streamer:
+
                 self.streamer.disconnect()
+
         except Exception as e:
-            print("Disconnect Error:", e)
 
-        print("\n" + "=" * 50)
-        print("MARKET STREAM STOPPED")
-        print("=" * 50)
+            print(e)
 
-        # ======================================================
-    # PARSE TICK
+    # ======================================================
+    # STATUS
     # ======================================================
 
-    def handle_tick(self, message):
+    def is_connected(self):
 
-        print("\nRAW MESSAGE")
-        print(message)
+        return self.connected
 
-        try:
+    def is_running(self):
 
-            if not isinstance(message, dict):
-                return
-
-            feeds = message.get("feeds", {})
-
-            for instrument_key, feed in feeds.items():
-
-                ltpc = feed.get("ltpc")
-
-                if not ltpc:
-                    continue
-
-                price = float(ltpc.get("ltp", 0))
-                volume = int(ltpc.get("ltq", 0))
-                timestamp = int(ltpc.get("ltt", 0))
-
-                print("\n" + "=" * 50)
-                print("LIVE TICK")
-                print("=" * 50)
-                print("Instrument :", instrument_key)
-                print("Price      :", price)
-                print("Volume     :", volume)
-                print("Timestamp  :", timestamp)
-
-                self.on_tick(
-                    price,
-                    volume,
-                    timestamp
-                )
-
-        except Exception as e:
-            print("Tick Parse Error:", e)
+        return self.running
