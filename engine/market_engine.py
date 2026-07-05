@@ -1,4 +1,3 @@
-```python
 from engine.logger import get_logger
 from data.candle_builder import CandleBuilder
 from config import TIMEFRAME
@@ -27,25 +26,28 @@ class MarketEngine:
         if feed is None:
             return None
 
-        candle = self.builder.update(feed)
+        finished = self.builder.update(feed)
 
-        if candle is None:
+        current = self.builder.get_current_candle()
+
+        if current is None:
             return None
 
-        candle["price"] = feed["price"]
+        current["price"] = float(feed["price"])
+        current["instrument"] = feed["instrument"]
 
-        candle["instrument"] = feed["instrument"]
+        if finished is not None:
 
-        self.completed_candles.append(candle)
+            finished["price"] = float(feed["price"])
+            finished["instrument"] = feed["instrument"]
 
-        self.logger.info(f"New Candle : {candle}")
+            self.completed_candles.append(finished)
 
-        print("\n" + "=" * 60)
-        print("NEW COMPLETED CANDLE")
-        print("=" * 60)
-        print(candle)
+            self.logger.info(
+                f"Completed Candle : {finished}"
+            )
 
-        return candle
+        return current
 
     # =====================================================
 
@@ -63,7 +65,7 @@ class MarketEngine:
 
     def last_candle(self):
 
-        if not self.completed_candles:
+        if len(self.completed_candles) == 0:
             return None
 
         return self.completed_candles[-1]
@@ -83,4 +85,3 @@ class MarketEngine:
         self.builder.clear()
 
         self.logger.info("Market Engine Reset")
-```

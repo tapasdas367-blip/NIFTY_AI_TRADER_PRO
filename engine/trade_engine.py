@@ -1,114 +1,68 @@
-from strategy.strategy_engine import StrategyEngine
-from risk.risk_manager import RiskManager
-from order.order_manager import OrderManager
-from engine.position_manager import PositionManager
-from engine.exit_manager import ExitManager
-
-
 class TradeEngine:
 
     def __init__(self):
 
-        self.strategy = StrategyEngine()
-        self.risk = RiskManager()
-        self.order = OrderManager()
+        self.active_trade = None
 
-        self.position = PositionManager()
-        self.exit = ExitManager()
+    def open_trade(self, order):
 
-    # =====================================================
-    # PROCESS NEW CANDLE
-    # =====================================================
+        self.active_trade = order
 
-    def process(self, candle_data):
+    def monitor(self, ltp):
 
-        signal = self.strategy.generate_signal(candle_data)
+        if self.active_trade is None:
+            return None
 
-        print("\n" + "=" * 60)
-        print("STRATEGY RESULT")
-        print("=" * 60)
-        print(signal)
+        side = self.active_trade["side"]
 
-        # Already in trade
-        if self.position.has_position():
-            return
+        sl = self.active_trade["sl"]
 
-        if signal["signal"] == "WAIT":
-            return
+        target = self.active_trade["target"]
 
-        trade = self.risk.calculate(
-            signal=signal["signal"],
-            price=candle_data["CLOSE"]
-        )
+        # BUY Trade
+        if side == "BUY":
 
-        print("\n" + "=" * 60)
-        print("TRADE SETUP")
-        print("=" * 60)
-        print(trade)
+            if ltp <= sl:
 
-        qty = 65
+                self.active_trade["status"] = "STOPLOSS"
 
-        if signal["signal"] == "BUY":
+                self.active_trade["exit"] = ltp
 
-            if self.position.open_position(
-                signal="BUY",
-                price=trade["Entry"],
-                qty=qty
-            ):
+                return self.active_trade
 
-                self.position.set_levels(
-                    stoploss=trade["StopLoss"],
-                    target=trade["Target"]
-                )
+            if ltp >= target:
 
-                self.order.paper_buy(
-                    instrument="NSE_INDEX|Nifty 50",
-                    price=trade["Entry"],
-                    qty=qty
-                )
+                self.active_trade["status"] = "TARGET"
 
-        elif signal["signal"] == "SELL":
+                self.active_trade["exit"] = ltp
 
-            if self.position.open_position(
-                signal="SELL",
-                price=trade["Entry"],
-                qty=qty
-            ):
+                return self.active_trade
 
-                self.position.set_levels(
-                    stoploss=trade["StopLoss"],
-                    target=trade["Target"]
-                )
+        # SELL Trade
+        if side == "SELL":
 
-                self.order.paper_sell(
-                    instrument="NSE_INDEX|Nifty 50",
-                    price=trade["Entry"],
-                    qty=qty
-                )
+            if ltp >= sl:
 
-    # =====================================================
-    # CHECK LIVE EXIT
-    # =====================================================
+                self.active_trade["status"] = "STOPLOSS"
 
-    def check_exit(self, live_price):
+                self.active_trade["exit"] = ltp
 
-        if not self.position.has_position():
-            return
+                return self.active_trade
 
-        result = self.exit.check(
-            self.position.current(),
-            live_price
-        )
+            if ltp <= target:
 
-        if result is None:
-            return
+                self.active_trade["status"] = "TARGET"
 
-        trade = self.position.close_position(
-            exit_price=result["price"],
-            reason=result["reason"]
-        )
+                self.active_trade["exit"] = ltp
 
-        print("\n" + "=" * 60)
-        print("TRADE FINISHED")
-        print("=" * 60)
-        print(trade)
+                return self.active_trade
+
+        return None
+
+    def close_trade(self):
+
+        trade = self.active_trade
+
+        self.active_trade = None
+
+        return trade

@@ -1,133 +1,75 @@
 class StrategyEngine:
 
     def __init__(self):
-
         self.last_signal = "WAIT"
 
-    # ===================================================
-    # GENERATE SIGNAL
-    # ===================================================
+    def generate(self, ind):
 
-    def generate_signal(self, indicator):
+        if ind is None:
+            return "WAIT"
 
-        ema6 = indicator["EMA6"]
-        ema20 = indicator["EMA20"]
-        ema50 = indicator["EMA50"]
+        score = ind["AI_SCORE"]
 
-        trend = indicator["TREND"]
+        trend = ind["TREND"]
 
-        green = indicator["HA_GREEN"]
+        signal = ind["SIGNAL"]
 
-        close = indicator["CLOSE"]
+        rsi = ind["RSI"]
 
-        signal = "WAIT"
+        adx = ind["ADX"]
 
-        confidence = 0
+        close = ind["CLOSE"]
 
-        reasons = []
+        ema20 = ind["EMA20"]
 
-        score = 0
+        ema50 = ind["EMA50"]
 
-        # ==============================
-        # EMA Alignment
-        # ==============================
+        ema200 = ind["EMA200"]
 
-        if ema6 > ema20 > ema50:
+        # -----------------------------------------
+        # Reject sideways market
+        # -----------------------------------------
 
-            score += 40
+        if trend == "SIDEWAYS":
+            return "WAIT"
 
-            reasons.append("EMA Bullish")
+        if adx < 22:
+            return "WAIT"
 
-        elif ema6 < ema20 < ema50:
+        # -----------------------------------------
+        # BUY FILTER
+        # -----------------------------------------
 
-            score -= 40
+        if signal == "BUY":
 
-            reasons.append("EMA Bearish")
+            if (
+                score >= 80
+                and close > ema20
+                and ema20 > ema50
+                and ema50 > ema200
+                and rsi > 55
+            ):
 
-        # ==============================
-        # Heiken Ashi
-        # ==============================
+                self.last_signal = "BUY"
 
-        if green:
+                return "BUY"
 
-            score += 20
+        # -----------------------------------------
+        # SELL FILTER
+        # -----------------------------------------
 
-            reasons.append("HA Green")
+        if signal == "SELL":
 
-        else:
+            if (
+                score >= 80
+                and close < ema20
+                and ema20 < ema50
+                and ema50 < ema200
+                and rsi < 45
+            ):
 
-            score -= 20
+                self.last_signal = "SELL"
 
-            reasons.append("HA Red")
+                return "SELL"
 
-        # ==============================
-        # Trend
-        # ==============================
-
-        if trend == "UP":
-
-            score += 40
-
-            reasons.append("Trend UP")
-
-        elif trend == "DOWN":
-
-            score -= 40
-
-            reasons.append("Trend DOWN")
-
-        # ==============================
-        # BUY
-        # ==============================
-
-        if score >= 80:
-
-            signal = "BUY"
-
-            confidence = score
-
-        # ==============================
-        # SELL
-        # ==============================
-
-        elif score <= -80:
-
-            signal = "SELL"
-
-            confidence = abs(score)
-
-        else:
-
-            signal = "WAIT"
-
-            confidence = abs(score)
-
-        # ==============================
-        # Prevent Duplicate Trades
-        # ==============================
-
-        if signal == self.last_signal:
-
-            signal = "WAIT"
-
-            reasons.append("Duplicate Blocked")
-
-        if signal in ("BUY", "SELL"):
-
-            self.last_signal = signal
-
-        return {
-
-            "signal": signal,
-
-            "confidence": confidence,
-
-            "trend": trend,
-
-            "price": close,
-
-            "reason": reasons,
-
-            "score": score
-
-        }
+        return "WAIT"

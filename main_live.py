@@ -1,114 +1,259 @@
-```python
+import time
+import logging
+
 from broker.live_feed import LiveFeed
-from engine.market_engine import MarketEngine
 from indicator.indicator_engine import IndicatorEngine
-from engine.trade_engine import TradeEngine
-from data.history_loader import HistoryLoader
-
-market = MarketEngine()
-indicator = IndicatorEngine()
-trade = TradeEngine()
-history = HistoryLoader()
+from strategy.strategy_engine import StrategyEngine
+from risk.risk_manager import RiskManager
+from order.order_manager import OrderManager
+from trade.trade_manager import TradeManager
+from logger.trade_logger import TradeLogger
 
 
-# ==========================================================
-# LOAD HISTORICAL DATA
-# ==========================================================
+# =====================================================
+# MAIN TRADER
+# =====================================================
 
-print("=" * 60)
-print("          NIFTY AI TRADER PRO")
-print("=" * 60)
+class NiftyAITrader:
 
-print("\n" + "=" * 60)
-print("LOADING HISTORICAL CANDLES")
-print("=" * 60)
+    def __init__(self):
 
-df = history.load_today_1min("NSE_INDEX|Nifty 50")
+        # -----------------------------
+        # Logger
+        # -----------------------------
 
-if not df.empty:
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(asctime)s | %(levelname)s | %(message)s"
+        )
 
-    for _, row in df.iterrows():
+        self.logger = logging.getLogger("NIFTY_AI")
 
-        indicator.add_candle({
+        # -----------------------------
+        # Engines
+        # -----------------------------
 
-            "time": row["time"],
+        self.feed = LiveFeed()
 
-            "open": row["open"],
+        self.indicator = IndicatorEngine()
 
-            "high": row["high"],
+        self.strategy = StrategyEngine()
 
-            "low": row["low"],
+        self.risk = RiskManager()
 
-            "close": row["close"],
+        self.order_manager = OrderManager()
 
-            "volume": row["volume"]
+        self.trade_manager = TradeManager()
 
-        })
+        self.trade_logger = TradeLogger()
 
-    print(f"Loaded {indicator.candle_count()} historical candles.")
+        # -----------------------------
+        # Runtime
+        # -----------------------------
 
-else:
+        self.running = True
 
-    print("No historical candles loaded.")
+        self.last_price = 0
+
+        self.active_trade = None
+    # =====================================================
+    # START
+    # =====================================================
+
+    def start(self):
+
+        self.logger.info("NIFTY AI TRADER STARTED")
+
+        self.logger.info("Connecting broker...")
+
+        self.feed.connect()
+
+        self.logger.info("System running")
+
+        # ----------------------------------------
+        # Load historical candles
+        # ----------------------------------------
+
+        self.logger.info("Loading historical candles...")
+
+        candles = self.feed.load_historical_data()
+
+        if candles is not None:
+
+            for candle in candles:
+
+                self.indicator.add_candle(candle)
+
+            self.logger.info(
+                f"Loaded {self.indicator.candle_count()} candles."
+            )
+
+        self.logger.info("Main loop started")
+
+        while self.running:
+
+            try:
+
+                # ---------------------------------
+                # GET LIVE PRICE
+                # ---------------------------------
+
+                self.last_price = self.feed.get_ltp()
+
+                # ---------------------------------
+                # CHECK NEW CANDLE
+                # ---------------------------------
+
+                candle = self.feed.get_latest_candle()
+
+                if candle is not None:
+
+                    self.logger.info(
+                        f"Candle formed: {candle}"
+                    )
+
+                    self.indicator.add_candle(candle)
+
+                # ---------------------------------
+                # CALCULATE INDICATORS
+                # ---------------------------------
+
+                values = self.indicator.calculate()
+
+                if values is None:
+
+                    self.logger.info(
+                        f"Waiting... Candles={self.indicator.candle_count()}"
+                    )
+
+                    time.sleep(1)
+
+                    continue
+
+                # ---------------------------------
+                # STRATEGY
+                # ---------------------------------
+
+                signal = self.strategy.generate(values)
+                # ---------------------------------
+                # LIVE STATUS
+                # ---------------------------------
+
+                self.logger.info(
+                    "\n"
+                    "================ LIVE STATUS ================\n"
+                    f"PRICE      : {self.last_price}\n"
+                    f"SIGNAL     : {signal}\n"
+                    f"BUY SCORE  : {values['BUY_SCORE']}\n"
+                    f"SELL SCORE : {values['SELL_SCORE']}\n"
+                    f"AI SCORE   : {values['AI_SCORE']}\n"
+                    f"TREND      : {values['TREND']}\n"
+                    f"RSI        : {values['RSI']:.2f}\n"
+                    f"ADX        : {values['ADX']:.2f}\n"
+                    f"EMA20      : {values['EMA20']:.2f}\n"
+                    f"EMA50      : {values['EMA50']:.2f}\n"
+                    f"EMA200     : {values['EMA200']:.2f}\n"
+                    f"ATR        : {values['ATR']:.2f}\n"
+                    "============================================"
+                )
+
+                # ---------------------------------
+                # RISK MANAGEMENT
+                # ---------------------------------
+
+                risk = self.risk.calculate(
+                    signal,
+                    values
+                )
+
+                # ---------------------------------
+                # CREATE NEW PAPER TRADE
+                # ---------------------------------
+
+                if (
+                    risk is not None
+                    and self.trade_manager.get_active_trade() is None
+                ):
+
+                    order = self.order_manager.place_order(
+                        signal,
+                        risk
+                    )
+
+                    if order:
+
+                        self.trade_manager.open_trade(order)
+
+                        self.logger.info("")
+
+                        self.logger.info("=" * 60)
+
+                        self.logger.info("PAPER TRADE OPENED")
+
+                        self.logger.info(order)
+
+                        self.logger.info("=" * 60)
+
+                # ---------------------------------
+                # UPDATE ACTIVE TRADE
+                # ---------------------------------
+
+                closed_trade = self.trade_manager.update(
+                    self.last_price
+                )
+                # ---------------------------------
+                # TRADE CLOSED
+                # ---------------------------------
+
+                if closed_trade:
+
+                    self.trade_logger.log_trade(closed_trade)
+
+                    self.logger.info("")
+
+                    self.logger.info("=" * 60)
+
+                    self.logger.info("TRADE CLOSED")
+
+                    self.logger.info(closed_trade)
+
+                    self.logger.info("=" * 60)
+
+                time.sleep(1)
+
+            except Exception as e:
+
+                self.logger.error(
+                    f"Runtime error: {e}"
+                )
+
+                time.sleep(2)
+
+    # =====================================================
+    # STOP
+    # =====================================================
+
+    def stop(self):
+
+        self.running = False
+
+        self.logger.info(
+            "SYSTEM STOPPED"
+        )
 
 
-# ==========================================================
-# LIVE TICK CALLBACK
-# ==========================================================
+# =====================================================
+# MAIN
+# =====================================================
 
-def on_tick(feed):
+if __name__ == "__main__":
 
-    if feed is None:
-        return
+    trader = NiftyAITrader()
 
-    candle = market.on_tick(feed)
+    try:
 
-    if candle is None:
-        return
+        trader.start()
 
-    print("\n" + "=" * 60)
-    print("NEW CANDLE")
-    print("=" * 60)
-    print(candle)
+    except KeyboardInterrupt:
 
-    indicator.add_candle(candle)
-
-    values = indicator.calculate()
-
-    if values is None:
-
-        print("\nWaiting for enough candles...")
-
-        return
-
-    print("\n" + "=" * 60)
-    print("INDICATORS")
-    print("=" * 60)
-    print(values)
-
-    trade.process(values)
-
-
-# ==========================================================
-# START LIVE FEED
-# ==========================================================
-
-print("\n" + "=" * 60)
-print("STARTING LIVE FEED")
-print("=" * 60)
-
-feed = LiveFeed(on_tick)
-
-feed.start()
-
-try:
-
-    while True:
-        pass
-
-except KeyboardInterrupt:
-
-    print("\nStopping...")
-
-    feed.stop()
-```
+        trader.stop()

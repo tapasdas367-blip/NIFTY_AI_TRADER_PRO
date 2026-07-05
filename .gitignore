@@ -1,23 +1,25 @@
-# Ignore secrets
-.env
-
-# Python cache
+# Python
 __pycache__/
 *.pyc
 *.pyo
-*.pyd
 
-# Virtual environments
+# Environment
+.env
 venv/
 .venv/
 
-# IDE files
+# IDE
 .vscode/
 .idea/
 
-# Windows
-Thumbs.db
-Desktop.ini
+# Build
+build/
+dist/
 
-# macOS
+# Logs
+logs/
+*.log
+
+# OS
+Thumbs.db
 .DS_Store

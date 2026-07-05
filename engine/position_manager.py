@@ -5,135 +5,94 @@ class PositionManager:
         self.position = None
 
     # =====================================================
-    # POSITION STATUS
+    # OPEN POSITION
     # =====================================================
 
-    def has_position(self):
+    def open(self, trade):
+
+        self.position = trade
+
+    # =====================================================
+
+    def close(self):
+
+        self.position = None
+
+    # =====================================================
+
+    def is_open(self):
 
         return self.position is not None
 
-    def current(self):
+    # =====================================================
+
+    def get(self):
 
         return self.position
 
     # =====================================================
-    # OPEN POSITION
-    # =====================================================
 
-    def open_position(self, signal, price, qty):
+    def direction(self):
 
-        if self.has_position():
-
-            print("\nPosition already exists.")
-
-            return False
-
-        self.position = {
-
-            "side": signal,
-
-            "entry": float(price),
-
-            "qty": qty,
-
-            "status": "OPEN",
-
-            "stoploss": None,
-
-            "target": None,
-
-            "trailing_sl": None
-
-        }
-
-        print("\n" + "=" * 60)
-        print("POSITION OPENED")
-        print("=" * 60)
-        print(self.position)
-
-        return True
-
-    # =====================================================
-    # SET SL / TARGET
-    # =====================================================
-
-    def set_levels(self, stoploss, target):
-
-        if not self.has_position():
-            return
-
-        self.position["stoploss"] = float(stoploss)
-
-        self.position["target"] = float(target)
-
-        self.position["trailing_sl"] = float(stoploss)
-
-        print("\nStopLoss :", stoploss)
-
-        print("Target   :", target)
-
-    # =====================================================
-    # UPDATE TRAILING SL
-    # =====================================================
-
-    def update_trailing_sl(self, new_sl):
-
-        if not self.has_position():
-            return
-
-        self.position["trailing_sl"] = float(new_sl)
-
-    # =====================================================
-    # CLOSE POSITION
-    # =====================================================
-
-    def close_position(self, exit_price, reason="Manual Exit"):
-
-        if not self.has_position():
-
+        if self.position is None:
             return None
 
-        side = self.position["side"]
-
-        entry = self.position["entry"]
-
-        qty = self.position["qty"]
-
-        if side == "BUY":
-
-            pnl = (exit_price - entry) * qty
-
-        else:
-
-            pnl = (entry - exit_price) * qty
-
-        trade = {
-
-            "side": side,
-
-            "entry": round(entry, 2),
-
-            "exit": round(exit_price, 2),
-
-            "qty": qty,
-
-            "reason": reason,
-
-            "pnl": round(pnl, 2)
-
-        }
-
-        print("\n" + "=" * 60)
-        print("POSITION CLOSED")
-        print("=" * 60)
-        print(trade)
-
-        self.position = None
-
-        return trade
+        return self.position["direction"]
 
     # =====================================================
-    # RESET
+
+    def entry(self):
+
+        if self.position is None:
+            return None
+
+        return self.position["entry"]
+
+    # =====================================================
+
+    def stoploss(self):
+
+        if self.position is None:
+            return None
+
+        return self.position["stop_loss"]
+
+    # =====================================================
+
+    def target(self):
+
+        if self.position is None:
+            return None
+
+        return self.position["target"]
+
+    # =====================================================
+
+    def quantity(self):
+
+        if self.position is None:
+            return 0
+
+        return self.position["quantity"]
+
+    # =====================================================
+
+    def update_stoploss(self, sl):
+
+        if self.position is None:
+            return
+
+        self.position["stop_loss"] = sl
+
+    # =====================================================
+
+    def update_target(self, target):
+
+        if self.position is None:
+            return
+
+        self.position["target"] = target
+
     # =====================================================
 
     def reset(self):

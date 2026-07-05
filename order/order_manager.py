@@ -1,77 +1,59 @@
-import os
-from dotenv import load_dotenv
-
-load_dotenv()
-
-try:
-    import upstox_client
-    SDK_AVAILABLE = True
-except Exception:
-    SDK_AVAILABLE = False
+import datetime
 
 
 class OrderManager:
 
     def __init__(self):
 
-        self.paper_mode = True
+        self.paper_trade = True
 
-        self.access_token = os.getenv("UPSTOX_ACCESS_TOKEN")
+        self.orders = []
 
-        if SDK_AVAILABLE and self.access_token:
+    def place_order(self, signal, risk):
 
-            try:
+        if signal == "WAIT":
+            return None
 
-                configuration = upstox_client.Configuration()
-                configuration.access_token = self.access_token
+        order = {
 
-                self.client = upstox_client.OrderApi(
-                    upstox_client.ApiClient(configuration)
-                )
+            "time": datetime.datetime.now(),
 
-                print("\nUpstox Order API Ready")
+            "side": signal,
 
-            except Exception as e:
+            "entry": risk["ENTRY"],
 
-                print("\nOrder API Initialization Failed")
-                print(e)
+            "sl": risk["SL"],
 
-                self.client = None
+            "target": risk["TARGET"],
 
-        else:
+            "status": "OPEN"
 
-            self.client = None
+        }
 
-            print("\nRunning in Paper Trading Mode")
+        self.orders.append(order)
 
-    # ===========================================
-    # PAPER BUY
-    # ===========================================
+        print()
 
-    def paper_buy(self, instrument, price, qty):
-
-        print("\n" + "=" * 60)
-        print("PAPER BUY")
         print("=" * 60)
 
-        print(f"Instrument : {instrument}")
-        print(f"Entry      : {price}")
-        print(f"Quantity   : {qty}")
+        print("ORDER CREATED")
 
-        return True
+        print(order)
 
-    # ===========================================
-    # PAPER SELL
-    # ===========================================
-
-    def paper_sell(self, instrument, price, qty):
-
-        print("\n" + "=" * 60)
-        print("PAPER SELL")
         print("=" * 60)
 
-        print(f"Instrument : {instrument}")
-        print(f"Entry      : {price}")
-        print(f"Quantity   : {qty}")
+        print()
 
-        return True
+        return order
+
+    def open_orders(self):
+
+        return self.orders
+
+    def close_order(self, order, exit_price):
+
+        order["status"] = "CLOSED"
+
+        order["exit"] = exit_price
+
+        return order
