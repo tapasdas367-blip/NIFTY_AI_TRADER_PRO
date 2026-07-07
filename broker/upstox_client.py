@@ -24,7 +24,10 @@ class UpstoxBroker:
 
         try:
 
-            response = self.market.ltp(instrument, "2.0")
+            response = self.market.ltp(
+                instrument,
+                "2.0"
+            )
 
             data = response.to_dict()
 
@@ -50,7 +53,15 @@ class UpstoxBroker:
                 "2.0"
             )
 
-            return response.to_dict()
+            data = response.to_dict()
+
+            print("\n" + "=" * 60)
+            print("HISTORICAL API RESPONSE")
+            print("=" * 60)
+            print(data)
+            print("=" * 60 + "\n")
+
+            return data
 
         except Exception as e:
 

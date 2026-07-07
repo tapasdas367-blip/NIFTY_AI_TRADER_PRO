@@ -8,10 +8,14 @@ class TradeManager:
         self.active_trade = None
         self.closed_trades = []
 
-    # ==========================================
+    # ==================================================
     # OPEN TRADE
-    # ==========================================
+    # ==================================================
+
     def open_trade(self, order):
+
+        if order is None:
+            return False
 
         if self.active_trade is not None:
             return False
@@ -19,19 +23,26 @@ class TradeManager:
         order["OPEN_TIME"] = datetime.now()
         order["STATUS"] = "OPEN"
 
+        # Safety defaults
+        order.setdefault("atr", 20.0)
+        order.setdefault("LIVE_PNL", 0.0)
+
         self.active_trade = order
 
         return True
 
-    # ==========================================
+    # ==================================================
     # UPDATE TRADE
-    # ==========================================
+    # ==================================================
+
     def update(self, price):
 
         if self.active_trade is None:
             return None
 
         trade = self.active_trade
+
+        atr = max(float(trade.get("atr", 20.0)), 0.01)
 
         # --------------------------------------
         # LIVE PNL
@@ -50,16 +61,19 @@ class TradeManager:
 
             move = price - trade["entry"]
 
-            if move > trade["atr"]:
+            # Trailing Stop
+            if move >= atr:
 
-                new_sl = round(price - trade["atr"], 2)
+                new_sl = round(price - atr, 2)
 
                 if new_sl > trade["sl"]:
                     trade["sl"] = new_sl
 
+            # Stop Loss
             if price <= trade["sl"]:
                 return self.close_trade(price, "STOPLOSS")
 
+            # Target
             if price >= trade["target"]:
                 return self.close_trade(price, "TARGET")
 
@@ -71,25 +85,32 @@ class TradeManager:
 
             move = trade["entry"] - price
 
-            if move > trade["atr"]:
+            # Trailing Stop
+            if move >= atr:
 
-                new_sl = round(price + trade["atr"], 2)
+                new_sl = round(price + atr, 2)
 
                 if new_sl < trade["sl"]:
                     trade["sl"] = new_sl
 
+            # Stop Loss
             if price >= trade["sl"]:
                 return self.close_trade(price, "STOPLOSS")
 
+            # Target
             if price <= trade["target"]:
                 return self.close_trade(price, "TARGET")
 
         return None
 
-    # ==========================================
+    # ==================================================
     # CLOSE TRADE
-    # ==========================================
+    # ==================================================
+
     def close_trade(self, exit_price, reason):
+
+        if self.active_trade is None:
+            return None
 
         trade = self.active_trade
 
@@ -99,9 +120,11 @@ class TradeManager:
         trade["STATUS"] = "CLOSED"
 
         if trade["side"] == "BUY":
-            trade["PNL"] = round(exit_price - trade["entry"], 2)
+            pnl = exit_price - trade["entry"]
         else:
-            trade["PNL"] = round(trade["entry"] - exit_price, 2)
+            pnl = trade["entry"] - exit_price
+
+        trade["PNL"] = round(pnl, 2)
 
         self.closed_trades.append(trade)
 
@@ -109,12 +132,27 @@ class TradeManager:
 
         return trade
 
-    # ==========================================
+    # ==================================================
+    # ACTIVE TRADE
+    # ==================================================
+
     def get_active_trade(self):
 
         return self.active_trade
 
-    # ==========================================
+    # ==================================================
+    # CLOSED TRADES
+    # ==================================================
+
     def get_closed_trades(self):
 
         return self.closed_trades
+
+    # ==================================================
+    # RESET
+    # ==================================================
+
+    def reset(self):
+
+        self.active_trade = None
+        self.closed_trades = []

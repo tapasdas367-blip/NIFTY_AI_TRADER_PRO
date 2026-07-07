@@ -2,10 +2,16 @@ import os
 from dotenv import load_dotenv
 import upstox_client
 
+from config.trading_config import TradingConfig
+
 load_dotenv()
 
 
 class UpstoxWebSocketV3:
+
+    # ======================================================
+    # INIT
+    # ======================================================
 
     def __init__(self, on_tick):
 
@@ -15,9 +21,19 @@ class UpstoxWebSocketV3:
         self.running = False
 
         configuration = upstox_client.Configuration()
-        configuration.access_token = os.getenv("UPSTOX_ACCESS_TOKEN")
 
-        self.api_client = upstox_client.ApiClient(configuration)
+        token = os.getenv("UPSTOX_ACCESS_TOKEN")
+
+        if not token:
+            raise Exception(
+                "UPSTOX_ACCESS_TOKEN not found in .env"
+            )
+
+        configuration.access_token = token
+
+        self.api_client = upstox_client.ApiClient(
+            configuration
+        )
 
         self.streamer = None
 
@@ -37,16 +53,33 @@ class UpstoxWebSocketV3:
 
                 self.api_client,
 
-                ["NSE_INDEX|Nifty 50"],
+                [
+                    TradingConfig.INSTRUMENT
+                ],
 
                 "full"
 
             )
 
-            self.streamer.on("open", self.on_open)
-            self.streamer.on("close", self.on_close)
-            self.streamer.on("error", self.on_error)
-            self.streamer.on("message", self.on_message)
+            self.streamer.on(
+                "open",
+                self.on_open
+            )
+
+            self.streamer.on(
+                "close",
+                self.on_close
+            )
+
+            self.streamer.on(
+                "error",
+                self.on_error
+            )
+
+            self.streamer.on(
+                "message",
+                self.on_message
+            )
 
             self.running = True
 
@@ -55,8 +88,9 @@ class UpstoxWebSocketV3:
         except Exception as e:
 
             print("\nSTREAM START FAILED")
-            print(e)
 
+            if TradingConfig.DEBUG:
+                print(e)
     # ======================================================
     # EVENTS
     # ======================================================
@@ -77,13 +111,27 @@ class UpstoxWebSocketV3:
         print("CONNECTION CLOSED")
         print("=" * 60)
 
+        if TradingConfig.AUTO_RECONNECT and self.running:
+
+            print("Reconnecting...")
+
+            try:
+
+                self.connect()
+
+            except Exception as e:
+
+                if TradingConfig.DEBUG:
+                    print(e)
+
     def on_error(self, error):
 
         print("\n" + "=" * 60)
         print("WEBSOCKET ERROR")
         print("=" * 60)
 
-        print(error)
+        if TradingConfig.DEBUG:
+            print(error)
 
     def on_message(self, message):
 
@@ -94,7 +142,9 @@ class UpstoxWebSocketV3:
         except Exception as e:
 
             print("\nMESSAGE ERROR")
-            print(e)
+
+            if TradingConfig.DEBUG:
+                print(e)
 
     # ======================================================
     # HANDLE MESSAGE
@@ -114,15 +164,30 @@ class UpstoxWebSocketV3:
 
             try:
 
-                full_feed = feed.get("fullFeed", {})
+                full_feed = feed.get(
+                    "fullFeed",
+                    {}
+                )
 
-                index_feed = full_feed.get("indexFF", {})
+                index_feed = full_feed.get(
+                    "indexFF",
+                    {}
+                )
 
-                ltpc = index_feed.get("ltpc", {})
+                ltpc = index_feed.get(
+                    "ltpc",
+                    {}
+                )
 
-                market_ohlc = index_feed.get("marketOHLC", {})
+                market_ohlc = index_feed.get(
+                    "marketOHLC",
+                    {}
+                )
 
-                candles = market_ohlc.get("ohlc", [])
+                candles = market_ohlc.get(
+                    "ohlc",
+                    []
+                )
 
                 latest_i1 = None
 
@@ -131,38 +196,76 @@ class UpstoxWebSocketV3:
                     if candle.get("interval") == "I1":
 
                         latest_i1 = candle
-
                         break
 
+                price = float(
+                    ltpc.get("ltp", 0)
+                )
+
+                timestamp = (
+                    ltpc.get("ltt")
+                    or (
+                        latest_i1.get("ts")
+                        if latest_i1 else None
+                    )
+                )
+
+                ohlc = {}
+
+                if latest_i1:
+
+                    ohlc = {
+                        "ts": latest_i1.get("ts"),
+                        "open": latest_i1.get("open"),
+                        "high": latest_i1.get("high"),
+                        "low": latest_i1.get("low"),
+                        "close": latest_i1.get("close"),
+                        "volume": latest_i1.get("volume", 0)
+                    }
+
                 feed_data = {
-
-                    "instrument": instrument,
-
-                    "price": float(ltpc.get("ltp", 0)),
-
-                    "volume": 0,
-
-                    "timestamp": int(ltpc.get("ltt", 0)),
-
-                    "previous_close": float(ltpc.get("cp", 0)),
-
-                    "ohlc": latest_i1,
-
+                    "price": price,
+                    "timestamp": timestamp,
+                    "ohlc": ohlc,
                     "raw": message
-
                 }
 
-                print("\n" + "=" * 60)
-                print("LIVE DATA")
-                print("=" * 60)
-                print(feed_data)
+                if TradingConfig.DEBUG:
+
+                    print("\n================ LIVE DATA ================")
+                    print(feed_data)
+                    print(
+                        "WS:",
+                        feed_data["price"],
+                        feed_data["timestamp"],
+                        feed_data["ohlc"]
+                    )
+                    print("===========================================\n")
+
+                self.on_tick(feed_data)
+
+                if TradingConfig.DEBUG:
+
+                    print("\n================ LIVE DATA ================")
+                    print(feed_data)
+
+                    print(
+                        "WS:",
+                        feed_data.get("price"),
+                        feed_data.get("timestamp"),
+                        feed_data.get("ohlc")
+                    )
+                    print("===========================================\n")
 
                 self.on_tick(feed_data)
 
             except Exception as e:
 
                 print("\nHANDLE MESSAGE ERROR")
-                print(e)
+
+                if TradingConfig.DEBUG:
+
+                    print(e)
 
     # ======================================================
     # STOP
@@ -182,8 +285,9 @@ class UpstoxWebSocketV3:
 
         except Exception as e:
 
-            print(e)
+            if TradingConfig.DEBUG:
 
+                print(e)
     # ======================================================
     # STATUS
     # ======================================================
