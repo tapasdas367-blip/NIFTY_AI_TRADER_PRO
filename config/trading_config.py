@@ -61,6 +61,33 @@ class TradingConfig:
     MIN_CONFIDENCE = 30
 
     ADX_TREND = 25
+    # ==================================================
+    # MACD
+    # ==================================================
+
+    MACD_FAST = 12
+
+    MACD_SLOW = 26
+
+    MACD_SIGNAL = 9
+
+    # ==================================================
+    # STRATEGY FILTERS
+    # ==================================================
+
+    USE_EMA_FILTER = True
+
+    USE_MACD_FILTER = True
+
+    USE_RSI_FILTER = True
+
+    USE_VWAP_FILTER = True
+
+    USE_SUPERTREND_FILTER = True
+
+    USE_HEIKEN_FILTER = True
+
+    REQUIRE_ALL_FILTERS = False
 
     RSI_BUY = 55
 

@@ -1,17 +1,54 @@
 import pandas as pd
 
 
-def ema(close, period=6):
+class EMAIndicator:
     """
-    Calculate Exponential Moving Average.
-    Returns the latest EMA value.
+    Professional EMA Indicator
     """
 
-    if len(close) < period:
-        return None
+    def __init__(self, period=6):
 
-    s = pd.Series(close)
+        self.period = period
 
-    return float(
-        s.ewm(span=period, adjust=False).mean().iloc[-1]
-    )
+    # =====================================================
+    # CALCULATE
+    # =====================================================
+
+    def calculate(self, close):
+
+        if len(close) < self.period:
+            return None
+
+        if not isinstance(close, pd.Series):
+            close = pd.Series(close)
+
+        ema = close.ewm(
+            span=self.period,
+            adjust=False
+        ).mean()
+
+        latest = len(ema) - 1
+
+        return {
+
+            "ema": float(ema.iloc[latest]),
+
+            "price_above": float(close.iloc[latest]) > float(ema.iloc[latest]),
+
+            "price_below": float(close.iloc[latest]) < float(ema.iloc[latest])
+
+        }
+
+    # =====================================================
+    # DATAFRAME
+    # =====================================================
+
+    def dataframe(self, close):
+
+        if not isinstance(close, pd.Series):
+            close = pd.Series(close)
+
+        return close.ewm(
+            span=self.period,
+            adjust=False
+        ).mean()

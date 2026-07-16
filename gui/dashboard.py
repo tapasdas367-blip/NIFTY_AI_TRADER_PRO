@@ -2,15 +2,22 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QWidget,
     QVBoxLayout,
-    QGridLayout,
-    QLabel,
+    QHBoxLayout,
     QPushButton,
 )
 
-from PySide6.QtCore import Qt, QTimer
-from datetime import datetime
+from PySide6.QtCore import QTimer
 
 from broker.upstox_client import UpstoxBroker
+
+from gui.styles import MAIN_STYLE
+
+from gui.panels.market_panel import MarketPanel
+from gui.panels.strategy_panel import StrategyPanel
+from gui.panels.signal_panel import SignalPanel
+from gui.panels.trade_panel import TradePanel
+from gui.panels.summary_panel import SummaryPanel
+from gui.panels.log_panel import LogPanel
 
 
 class Dashboard(QMainWindow):
@@ -19,89 +26,73 @@ class Dashboard(QMainWindow):
         super().__init__()
 
         self.setWindowTitle("NIFTY AI TRADER PRO")
-        self.resize(1200, 700)
+        self.resize(1300, 800)
 
         self.broker = UpstoxBroker()
+
+        self.setStyleSheet(MAIN_STYLE)
 
         central = QWidget()
         self.setCentralWidget(central)
 
-        layout = QVBoxLayout(central)
+        root = QVBoxLayout(central)
 
-        title = QLabel("NIFTY AI TRADER PRO")
-        title.setAlignment(Qt.AlignCenter)
-        title.setStyleSheet(
-            "font-size:24pt; font-weight:bold; color:#00ff66;"
-        )
+        # -------------------------
+        # Panels
+        # -------------------------
 
-        layout.addWidget(title)
+        self.marketPanel = MarketPanel()
+        self.strategyPanel = StrategyPanel()
 
-        grid = QGridLayout()
+        middle = QHBoxLayout()
 
-        self.lblNifty = QLabel("--")
-        self.lblBank = QLabel("--")
-        self.lblSignal = QLabel("WAIT")
-        self.lblStatus = QLabel("CONNECTING")
-        self.lblClock = QLabel("--:--:--")
+        self.signalPanel = SignalPanel()
+        self.tradePanel = TradePanel()
 
-        items = [
-            ("NIFTY 50", self.lblNifty),
-            ("BANK NIFTY", self.lblBank),
-            ("SIGNAL", self.lblSignal),
-            ("STATUS", self.lblStatus),
-            ("TIME", self.lblClock),
-        ]
+        middle.addWidget(self.signalPanel)
+        middle.addWidget(self.tradePanel)
 
-        row = 0
+        self.summaryPanel = SummaryPanel()
 
-        for text, label in items:
+        self.logPanel = LogPanel()
 
-            left = QLabel(text)
-            left.setStyleSheet(
-                "font-size:14pt;font-weight:bold;"
-            )
+        root.addWidget(self.marketPanel)
+        root.addWidget(self.strategyPanel)
+        root.addLayout(middle)
+        root.addWidget(self.summaryPanel)
+        root.addWidget(self.logPanel)
 
-            label.setStyleSheet(
-                "font-size:14pt;color:#00ff66;"
-            )
+        # -------------------------
+        # Buttons
+        # -------------------------
 
-            grid.addWidget(left, row, 0)
-            grid.addWidget(label, row, 1)
+        buttons = QHBoxLayout()
 
-            row += 1
+        self.btnConnect = QPushButton("Connect")
+        self.btnPaper = QPushButton("Paper")
+        self.btnAuto = QPushButton("Auto")
+        self.btnStop = QPushButton("Stop")
+        self.btnExit = QPushButton("Exit")
 
-        layout.addLayout(grid)
+        buttons.addWidget(self.btnConnect)
+        buttons.addWidget(self.btnPaper)
+        buttons.addWidget(self.btnAuto)
+        buttons.addWidget(self.btnStop)
+        buttons.addStretch()
+        buttons.addWidget(self.btnExit)
 
-        self.btnRefresh = QPushButton("Refresh")
-        self.btnRefresh.clicked.connect(self.refresh_data)
+        root.addLayout(buttons)
 
-        layout.addWidget(self.btnRefresh)
+        # -------------------------
+        # Timers
+        # -------------------------
 
-        self.timer = QTimer()
-        self.timer.timeout.connect(self.refresh_data)
-        self.timer.start(3000)
+        self.marketTimer = QTimer()
+        self.marketTimer.timeout.connect(self.update_market)
+        self.marketTimer.start(1000)
 
-        self.refresh_data()
+        self.strategyTimer = QTimer()
+        self.strategyTimer.timeout.connect(self.update_strategy)
+        self.strategyTimer.start(5000)
 
-    def refresh_data(self):
-
-        self.lblClock.setText(
-            datetime.now().strftime("%H:%M:%S")
-        )
-
-        try:
-
-            nifty = self.broker.get_ltp("NSE_INDEX|Nifty 50")
-
-            print("LTP Returned:", nifty)
-
-            if nifty is not None:
-                self.lblNifty.setText(str(nifty))
-                self.lblStatus.setText("CONNECTED")
-            else:
-                self.lblStatus.setText("ERROR")
-
-        except Exception as e:
-
-            print("Dashboard Error:", e)
-            self.lblStatus.setText("ERROR")
+        self.btnExit.clicked.connect(self.close)

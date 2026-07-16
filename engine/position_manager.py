@@ -1,100 +1,153 @@
+from threading import RLock
+
+from engine.logger import get_logger
+from engine.trade_manager import Trade
+
+
 class PositionManager:
 
     def __init__(self):
 
+        self.logger = get_logger()
+
+        self.lock = RLock()
+
         self.position = None
+
+        self.logger.info("Position Manager Started")
 
     # =====================================================
     # OPEN POSITION
     # =====================================================
 
-    def open(self, trade):
+    def open(self, trade: Trade):
 
-        self.position = trade
+        with self.lock:
 
+            self.position = Trade(**vars(trade))
+
+            self.logger.info(
+                f"Position Opened : {trade.symbol}"
+            )
+
+    # =====================================================
+    # CLOSE POSITION
     # =====================================================
 
     def close(self):
 
-        self.position = None
+        with self.lock:
 
+            self.position = None
+
+            self.logger.info(
+                "Position Closed"
+            )
+
+    # =====================================================
+    # STATUS
     # =====================================================
 
     def is_open(self):
 
-        return self.position is not None
+        with self.lock:
 
+            return self.position is not None
+
+    # =====================================================
+    # GET POSITION
     # =====================================================
 
     def get(self):
 
-        return self.position
+        with self.lock:
+
+            if self.position is None:
+                return None
+
+            return Trade(**vars(self.position))
 
     # =====================================================
-
-    def direction(self):
-
-        if self.position is None:
-            return None
-
-        return self.position["direction"]
-
+    # HELPERS
     # =====================================================
+
+    def side(self):
+
+        with self.lock:
+
+            if self.position is None:
+                return None
+
+            return self.position.side
 
     def entry(self):
 
-        if self.position is None:
-            return None
+        with self.lock:
 
-        return self.position["entry"]
+            if self.position is None:
+                return None
 
-    # =====================================================
+            return self.position.entry
 
     def stoploss(self):
 
-        if self.position is None:
-            return None
+        with self.lock:
 
-        return self.position["stop_loss"]
+            if self.position is None:
+                return None
 
-    # =====================================================
+            return self.position.stoploss
 
     def target(self):
 
-        if self.position is None:
-            return None
+        with self.lock:
 
-        return self.position["target"]
+            if self.position is None:
+                return None
 
-    # =====================================================
+            return self.position.target
 
     def quantity(self):
 
-        if self.position is None:
-            return 0
+        with self.lock:
 
-        return self.position["quantity"]
+            if self.position is None:
+                return 0
 
+            return self.position.qty
+
+    # =====================================================
+    # UPDATE
     # =====================================================
 
     def update_stoploss(self, sl):
 
-        if self.position is None:
-            return
+        with self.lock:
 
-        self.position["stop_loss"] = sl
+            if self.position is None:
+                return
 
-    # =====================================================
+            self.position.stoploss = float(sl)
 
     def update_target(self, target):
 
-        if self.position is None:
-            return
+        with self.lock:
 
-        self.position["target"] = target
+            if self.position is None:
+                return
 
+            self.position.target = float(target)
+
+    # =====================================================
+    # RESET
     # =====================================================
 
     def reset(self):
 
-        self.position = None
+        with self.lock:
+
+            self.position = None
+
+            self.logger.info(
+                "Position Manager Reset"
+            )

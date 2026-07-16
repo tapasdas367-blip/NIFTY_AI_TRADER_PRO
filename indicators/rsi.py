@@ -1,29 +1,99 @@
 import pandas as pd
 
 
-def rsi(close, period=14):
+class RSIIndicator:
     """
-    Calculate RSI.
-    Returns latest RSI value.
+    Professional RSI Indicator
     """
 
-    if len(close) < period + 1:
-        return None
+    def __init__(self, period=14):
 
-    s = pd.Series(close)
+        self.period = period
 
-    delta = s.diff()
+    # =====================================================
+    # CALCULATE
+    # =====================================================
 
-    gain = delta.clip(lower=0)
+    def calculate(self, close):
 
-    loss = -delta.clip(upper=0)
+        if len(close) < self.period + 1:
+            return None
 
-    avg_gain = gain.rolling(period).mean()
+        if not isinstance(close, pd.Series):
+            close = pd.Series(close)
 
-    avg_loss = loss.rolling(period).mean()
+        delta = close.diff()
 
-    rs = avg_gain / avg_loss
+        gain = delta.clip(lower=0)
 
-    rsi = 100 - (100 / (1 + rs))
+        loss = -delta.clip(upper=0)
 
-    return float(rsi.iloc[-1])
+        avg_gain = gain.rolling(
+            self.period
+        ).mean()
+
+        avg_loss = loss.rolling(
+            self.period
+        ).mean()
+
+        rs = avg_gain / avg_loss
+
+        rsi = 100 - (100 / (1 + rs))
+
+        latest = float(rsi.iloc[-1])
+
+        if latest >= 70:
+            state = "OVERBOUGHT"
+
+        elif latest <= 30:
+            state = "OVERSOLD"
+
+        else:
+            state = "NEUTRAL"
+
+        return {
+
+            "rsi": latest,
+
+            "period": self.period,
+
+            "state": state,
+
+            "bullish": latest > 50,
+
+            "bearish": latest < 50
+
+        }
+
+    # =====================================================
+    # DATAFRAME
+    # =====================================================
+
+    def dataframe(self, close):
+
+        if not isinstance(close, pd.Series):
+            close = pd.Series(close)
+
+        delta = close.diff()
+
+        gain = delta.clip(lower=0)
+
+        loss = -delta.clip(upper=0)
+
+        avg_gain = gain.rolling(
+            self.period
+        ).mean()
+
+        avg_loss = loss.rolling(
+            self.period
+        ).mean()
+
+        rs = avg_gain / avg_loss
+
+        rsi = 100 - (100 / (1 + rs))
+
+        return pd.DataFrame({
+
+            "RSI": rsi
+
+        })

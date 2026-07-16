@@ -1,68 +1,106 @@
+from engine.logger import get_logger
+from engine.trade_manager import TradeManager
+
+
 class TradeEngine:
 
     def __init__(self):
 
-        self.active_trade = None
+        self.logger = get_logger()
 
-    def open_trade(self, order):
+        self.trade_manager = TradeManager()
 
-        self.active_trade = order
+        self.logger.info("Trade Engine Started")
 
-    def monitor(self, ltp):
+    # =====================================================
+    # OPEN TRADE
+    # =====================================================
 
-        if self.active_trade is None:
-            return None
+    def open_trade(
+        self,
+        mode,
+        side,
+        symbol,
+        qty,
+        entry,
+        stoploss,
+        target,
+    ):
 
-        side = self.active_trade["side"]
+        if self.trade_manager.is_active():
 
-        sl = self.active_trade["sl"]
+            return False
 
-        target = self.active_trade["target"]
+        self.trade_manager.open_trade(
 
-        # BUY Trade
-        if side == "BUY":
+            mode=mode,
 
-            if ltp <= sl:
+            side=side,
 
-                self.active_trade["status"] = "STOPLOSS"
+            symbol=symbol,
 
-                self.active_trade["exit"] = ltp
+            qty=qty,
 
-                return self.active_trade
+            entry=entry,
 
-            if ltp >= target:
+            stoploss=stoploss,
 
-                self.active_trade["status"] = "TARGET"
+            target=target
 
-                self.active_trade["exit"] = ltp
+        )
 
-                return self.active_trade
+        return True
 
-        # SELL Trade
-        if side == "SELL":
+    # =====================================================
+    # UPDATE PRICE
+    # =====================================================
 
-            if ltp >= sl:
+    def update(self, ltp):
 
-                self.active_trade["status"] = "STOPLOSS"
+        self.trade_manager.update_price(ltp)
 
-                self.active_trade["exit"] = ltp
+        return self.trade_manager.get_trade()
 
-                return self.active_trade
+    # =====================================================
+    # TRAILING STOPLOSS
+    # =====================================================
 
-            if ltp <= target:
+    def trail_sl(self, new_sl):
 
-                self.active_trade["status"] = "TARGET"
+        self.trade_manager.move_trailing_sl(new_sl)
 
-                self.active_trade["exit"] = ltp
-
-                return self.active_trade
-
-        return None
+    # =====================================================
+    # CLOSE
+    # =====================================================
 
     def close_trade(self):
 
-        trade = self.active_trade
+        trade = self.trade_manager.get_trade()
 
-        self.active_trade = None
+        self.trade_manager.close_trade()
 
         return trade
+
+    # =====================================================
+    # STATUS
+    # =====================================================
+
+    def is_active(self):
+
+        return self.trade_manager.is_active()
+
+    def get_trade(self):
+
+        return self.trade_manager.get_trade()
+
+    # =====================================================
+    # RESET
+    # =====================================================
+
+    def reset(self):
+
+        self.trade_manager.reset()
+
+        self.logger.info(
+            "Trade Engine Reset"
+        )

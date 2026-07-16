@@ -1,4 +1,6 @@
 import os
+import time
+
 from dotenv import load_dotenv
 import upstox_client
 
@@ -20,6 +22,12 @@ class UpstoxWebSocketV3:
         self.connected = False
         self.running = False
 
+        # Prevent duplicate candle processing
+        self.last_candle_ts = None
+
+        # Heartbeat timestamp
+        self.last_tick_time = None
+
         configuration = upstox_client.Configuration()
 
         token = os.getenv("UPSTOX_ACCESS_TOKEN")
@@ -36,7 +44,6 @@ class UpstoxWebSocketV3:
         )
 
         self.streamer = None
-
     # ======================================================
     # CONNECT
     # ======================================================
@@ -91,6 +98,7 @@ class UpstoxWebSocketV3:
 
             if TradingConfig.DEBUG:
                 print(e)
+
     # ======================================================
     # EVENTS
     # ======================================================
@@ -103,7 +111,7 @@ class UpstoxWebSocketV3:
         print("CONNECTED TO UPSTOX")
         print("=" * 60)
 
-    def on_close(self):
+    def on_close(self, *args):
 
         self.connected = False
 
@@ -113,7 +121,9 @@ class UpstoxWebSocketV3:
 
         if TradingConfig.AUTO_RECONNECT and self.running:
 
-            print("Reconnecting...")
+            print("Reconnecting in 5 seconds...")
+
+            time.sleep(5)
 
             try:
 
@@ -145,7 +155,6 @@ class UpstoxWebSocketV3:
 
             if TradingConfig.DEBUG:
                 print(e)
-
     # ======================================================
     # HANDLE MESSAGE
     # ======================================================
@@ -194,14 +203,22 @@ class UpstoxWebSocketV3:
                 for candle in candles:
 
                     if candle.get("interval") == "I1":
-
                         latest_i1 = candle
                         break
 
+                # -----------------------------
+                # Live Price
+                # -----------------------------
                 price = float(
-                    ltpc.get("ltp", 0)
+                    ltpc.get("ltp") or 0
                 )
 
+                if price <= 0:
+                    continue
+
+                # -----------------------------
+                # Timestamp
+                # -----------------------------
                 timestamp = (
                     ltpc.get("ltt")
                     or (
@@ -210,52 +227,76 @@ class UpstoxWebSocketV3:
                     )
                 )
 
+                if timestamp is None:
+                    continue
+
+                # -----------------------------
+                # OHLC
+                # -----------------------------
                 ohlc = {}
 
                 if latest_i1:
 
+                    candle_ts = latest_i1.get("ts")
+
+                    # Ignore duplicate completed candle
+                    if candle_ts == self.last_candle_ts:
+                        continue
+
+                    self.last_candle_ts = candle_ts
+
                     ohlc = {
-                        "ts": latest_i1.get("ts"),
+
+                        "ts": candle_ts,
+
                         "open": latest_i1.get("open"),
+
                         "high": latest_i1.get("high"),
+
                         "low": latest_i1.get("low"),
+
                         "close": latest_i1.get("close"),
-                        "volume": latest_i1.get("volume", 0)
+
+                        "volume": latest_i1.get(
+                            "volume",
+                            0
+                        )
+
                     }
 
+                # -----------------------------
+                # Final Feed
+                # -----------------------------
                 feed_data = {
+
+                    "instrument": instrument,
+
                     "price": price,
+
                     "timestamp": timestamp,
+
                     "ohlc": ohlc,
+
                     "raw": message
+
                 }
 
                 if TradingConfig.DEBUG:
 
                     print("\n================ LIVE DATA ================")
+
                     print(feed_data)
+
                     print(
                         "WS:",
                         feed_data["price"],
                         feed_data["timestamp"],
                         feed_data["ohlc"]
                     )
+
                     print("===========================================\n")
 
-                self.on_tick(feed_data)
-
-                if TradingConfig.DEBUG:
-
-                    print("\n================ LIVE DATA ================")
-                    print(feed_data)
-
-                    print(
-                        "WS:",
-                        feed_data.get("price"),
-                        feed_data.get("timestamp"),
-                        feed_data.get("ohlc")
-                    )
-                    print("===========================================\n")
+                self.last_tick_time = time.time()
 
                 self.on_tick(feed_data)
 
@@ -264,17 +305,16 @@ class UpstoxWebSocketV3:
                 print("\nHANDLE MESSAGE ERROR")
 
                 if TradingConfig.DEBUG:
-
                     print(e)
-
     # ======================================================
     # STOP
     # ======================================================
 
     def stop(self):
 
-        self.running = False
+        print("\nStopping WebSocket...")
 
+        self.running = False
         self.connected = False
 
         try:
@@ -283,11 +323,13 @@ class UpstoxWebSocketV3:
 
                 self.streamer.disconnect()
 
+                print("WebSocket disconnected.")
+
         except Exception as e:
 
             if TradingConfig.DEBUG:
-
                 print(e)
+
     # ======================================================
     # STATUS
     # ======================================================
@@ -299,3 +341,24 @@ class UpstoxWebSocketV3:
     def is_running(self):
 
         return self.running
+
+    def get_last_tick_time(self):
+
+        """
+        Returns the UNIX timestamp of the most recent tick.
+        Used by the watchdog to detect stale connections.
+        """
+
+        return self.last_tick_time
+
+    def is_alive(self, timeout=60):
+
+        """
+        Returns True if ticks have been received within
+        the specified timeout (seconds).
+        """
+
+        if self.last_tick_time is None:
+            return False
+
+        return (time.time() - self.last_tick_time) < timeout
